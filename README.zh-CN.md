@@ -19,7 +19,7 @@
 - Node.js 20+
 - npm
 
-### 运行便携版程序
+### 运行便携版
 
 ```
 release版面下载ASSIFT-VERSION-protable.exe并运行
@@ -45,7 +45,7 @@ npm start
 在浏览器访问 http://localhost:3000 / http://127.0.0.1:3000
 ```
 
-### 生成便携版应用
+### 生成便携版
 
 ```
 npm install
