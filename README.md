@@ -19,7 +19,7 @@ An easy-to-use similar image finder
 - Node.js 20+
 - npm
 
-### Run portal
+### Run portable
 
 ```
 Download ASSIFT-VERSION-portal.exe from release section and run
