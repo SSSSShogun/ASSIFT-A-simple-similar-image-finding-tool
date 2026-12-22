@@ -90,7 +90,6 @@ npm run release-launcher (可选，生成启动器)
 
 ## TODO
 
-- 添加Phash缓存
 - 自动选择要素添加文件夹名
 - 缩略图/Phash计算优化
 - 实现删除进入回收站
@@ -98,6 +97,12 @@ npm run release-launcher (可选，生成启动器)
 - ......
 
 ## ChangeLog
+
+- 1.1.0
+
+  实现了phash的缓存
+
+  更好的操作完成提示
 
 - 1.0.2
 
