@@ -15,6 +15,7 @@ import FormControl from "@mui/material/FormControl"
 import InputLabel from "@mui/material/InputLabel"
 import MenuItem from "@mui/material/MenuItem"
 import Select from "@mui/material/Select"
+import Snackbar from "@mui/material/Snackbar"
 import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useApp } from "../context/AppContext"
@@ -41,7 +42,15 @@ function ResultPanel() {
     downloadSelected,
     computing,
     batch,
-    clearBatch
+    clearBatch,
+    autoSelectResult,
+    setAutoSelectResult,
+    selectionCleared,
+    setSelectionCleared,
+    methodConfigChanged,
+    setMethodConfigChanged,
+    computeCompleteInfo,
+    setComputeCompleteInfo
   } = useApp()
 
   const selectedCount = Object.values(selectedMap).reduce(
@@ -63,16 +72,32 @@ function ResultPanel() {
     setConfirmOpen(false)
   }
 
+  const dismissAutoSelectResult = () => {
+    setAutoSelectResult(null);
+  }
+
+  const dismissClearSelectionResult = () => {
+    setSelectionCleared(null)
+  }
+
+  const dismissMethodConfigChanged = () => {
+    setMethodConfigChanged(null)
+  }
+
+  const dismissComputeCompleteInfo = () => {
+    setComputeCompleteInfo(null)
+  }
+
   const batchBusy = Boolean(batch && batch.phase !== "done")
   const batchSeverity = !batch
     ? "info"
     : batch.status === "success"
-    ? "success"
-    : batch.status === "cancelled"
-    ? "info"
-    : batch.status === "error"
-    ? "error"
-    : "warning"
+      ? "success"
+      : batch.status === "cancelled"
+        ? "info"
+        : batch.status === "error"
+          ? "error"
+          : "warning"
   const deleteReason = batch?.error
     ? `${t(batch.error)}${batch.detail ? ` (${batch.detail})` : ""}`
     : ""
@@ -180,35 +205,119 @@ function ResultPanel() {
         </Button>
       </div>
 
+      {autoSelectResult
+        && (
+          <Snackbar
+            autoHideDuration={3000}
+            open={true}
+            onClose={dismissAutoSelectResult}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity={autoSelectResult.result}
+              onClose={dismissAutoSelectResult}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {t(autoSelectResult.info)}
+            </Alert>
+          </Snackbar>
+        )
+      }
+
+      {selectionCleared
+        && (
+          <Snackbar
+            autoHideDuration={3000}
+            open={true}
+            onClose={dismissClearSelectionResult}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity={selectionCleared.result}
+              onClose={dismissClearSelectionResult}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {t(selectionCleared.info)}
+            </Alert>
+          </Snackbar>
+        )
+      }
+
+      {methodConfigChanged
+        && (
+          <Snackbar
+            autoHideDuration={3000}
+            open={true}
+            onClose={dismissMethodConfigChanged}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity={methodConfigChanged.result}
+              onClose={dismissMethodConfigChanged}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {t(methodConfigChanged.info)}
+            </Alert>
+          </Snackbar>
+        )
+      }
+
+      {computeCompleteInfo
+        && (
+          <Snackbar
+            autoHideDuration={5000}
+            open={true}
+            onClose={dismissComputeCompleteInfo}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity={computeCompleteInfo.result}
+              onClose={dismissComputeCompleteInfo}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {t(computeCompleteInfo.info)}
+            </Alert>
+          </Snackbar>
+        )
+      }
+
       {computeError
         && (
-          <Alert
-            severity="error"
-            onClose={clearComputeError}
-            sx={{ mx: 2, mt: 1 }}
-          >
-            {t("computeError-1", { reason: computeError })}
-          </Alert>
+          <Snackbar
+            autoHideDuration={5000}
+            open={true}
+            onClose={clearBatch}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity="error"
+              onClose={clearComputeError}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {t("computeError-1", { reason: computeError })}
+            </Alert>
+          </Snackbar>
         )}
 
       {batch?.phase === "done"
         && (
-          <Alert
-            severity={batchSeverity}
+          <Snackbar
+            open={true}
+            autoHideDuration={5000}
             onClose={clearBatch}
-            sx={{ mx: 2, mt: 1 }}
-          >
-            {batch.type === "delete"
-              ? t("batch-delete-summary", {
-                succeeded: batch.succeeded,
-                failed: batch.failed,
-                skipped: batch.skipped,
-                reason: deleteReason ? t("batch-failure-reason", { reason: deleteReason }) : ""
-              })
-              : t(`batch-download-${batch.status}`, {
-                reason: batch.reason ? t(batch.reason) : ""
-              })}
-          </Alert>
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+            <Alert
+              severity={batchSeverity}
+              onClose={clearBatch}
+              sx={{ mx: 2, mt: 1 }}
+            >
+              {batch.type === "delete"
+                ? t("batch-delete-summary", {
+                  succeeded: batch.succeeded,
+                  failed: batch.failed,
+                  skipped: batch.skipped,
+                  reason: deleteReason ? t("batch-failure-reason", { reason: deleteReason }) : ""
+                })
+                : t(`batch-download-${batch.status}`, {
+                  reason: batch.reason ? t(batch.reason) : ""
+                })}
+            </Alert>
+          </Snackbar>
         )}
 
       <div className="panel-result__groups">

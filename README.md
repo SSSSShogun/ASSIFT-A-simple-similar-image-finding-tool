@@ -92,7 +92,6 @@ BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on 
 - Add folder name to auto selection factors
 - Thumbnails and pHash calculation optimisation
 - Move to recycle bin instead of permanent deletion
-- Better action notification
 - Add option to delete cache on menu
 - ......
 

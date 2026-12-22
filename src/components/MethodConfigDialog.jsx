@@ -16,7 +16,11 @@ import { useApp } from "../context/AppContext"
 // 通用算法"配置"对话框：按方法的参数渲染滑块。
 function MethodConfigDialog({ open, onClose, methodId }) {
   const { t } = useTranslation()
-  const { getMethodConfig, setParamConfig, resetGroups } = useApp()
+  const {
+    getMethodConfig,
+    setParamConfig,
+    resetGroups,
+    setMethodConfigChanged } = useApp()
 
   const schema = getMethodSchema(methodId)
   const current = getMethodConfig(methodId)
@@ -27,9 +31,9 @@ function MethodConfigDialog({ open, onClose, methodId }) {
   useEffect(() => {
     if (open) {
       const init = {}
-      ;(schema?.params || []).forEach((p) => {
-        init[p.key] = current[p.key] !== undefined ? current[p.key] : p.default
-      })
+        ; (schema?.params || []).forEach((p) => {
+          init[p.key] = current[p.key] !== undefined ? current[p.key] : p.default
+        })
       setDraft(init)
     } else {
       setDraft({})
@@ -39,9 +43,9 @@ function MethodConfigDialog({ open, onClose, methodId }) {
 
   const handleRestore = () => {
     const init = {}
-    ;(schema?.params || []).forEach((p) => {
-      init[p.key] = p.default
-    })
+      ; (schema?.params || []).forEach((p) => {
+        init[p.key] = p.default
+      })
     setDraft(init)
   }
 
@@ -54,6 +58,7 @@ function MethodConfigDialog({ open, onClose, methodId }) {
     })
     if (changed) resetGroups()
     onClose()
+    setMethodConfigChanged({result: "success", info: "methodConfigChanged-1"})
   }
 
   // 当前参数值显示：threshold 按百分比并折算为当前尺寸下的绝对位数
