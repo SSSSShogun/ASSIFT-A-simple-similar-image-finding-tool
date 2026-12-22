@@ -98,7 +98,7 @@ BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on 
 
 - 1.1.0
 
-  Ram and disk cache for calculated phash
+  Caching for calculated phash
 
   Better action notification
 

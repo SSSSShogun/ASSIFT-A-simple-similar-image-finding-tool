@@ -100,7 +100,7 @@ npm run release-launcher (可选，生成启动器)
 
 - 1.1.0
 
-  实现了phash的缓存
+  phash缓存
 
   更好的操作完成提示
 

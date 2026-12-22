@@ -868,7 +868,6 @@ export function AppProvider({ children }) {
   }
 
   const resetGroups = () => {
-    cancelCompute()
     setGroupsAndClearSelection([])
   }
 
