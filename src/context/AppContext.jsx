@@ -9,9 +9,9 @@ const AppStateContext = createContext(null)
 // 取某参数的默认值集合
 function buildParamDefaults(config) {
   const out = {}
-  ;(config.params || []).forEach((p) => {
-    out[p.key] = p.default
-  })
+    ; (config.params || []).forEach((p) => {
+      out[p.key] = p.default
+    })
   return out
 }
 
@@ -76,12 +76,18 @@ export function AppProvider({ children }) {
   const [computing, setComputing] = useState(false)
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [computeError, setComputeError] = useState(null)
+  const [computeCompleteInfo, setComputeCompleteInfo] = useState(null)
 
   // 算法配置与自动选择
   const [methodConfig, setMethodConfig] = useState(buildInitialConfigs)
+  const [methodConfigChanged, setMethodConfigChanged] = useState(null)
   const [autoSelectRunning, setAutoSelectRunning] = useState(false)
   const [autoSelectProgress, setAutoSelectProgress] = useState({ done: 0, total: 0 })
   const [autoSelectDims, setAutoSelectDims] = useState({})
+  const [autoSelectResult, setAutoSelectResult] = useState(null)
+
+  // 取消所选通知
+  const [selectionCleared, setSelectionCleared] = useState(null)
 
   // 批处理：准备下载、接收/保存、逐项删除及最终摘要共用。
   const [batch, setBatch] = useState(null)
@@ -323,7 +329,10 @@ export function AppProvider({ children }) {
     putSelection(nextAll)
   }
 
-  const clearSelection = () => putSelection({})
+  const clearSelection = () => {
+    putSelection({})
+    setSelectionCleared({ result: "info", info: "clearSelection-1" })
+  }
 
   const hasSelection = () =>
     Object.values(selectedMap).some((sel) => sel && Object.keys(sel).length > 0)
@@ -346,6 +355,7 @@ export function AppProvider({ children }) {
     setComputing(false)
     setProgress({ done: 0, total: 0 })
     setComputeError(null)
+    setComputeCompleteInfo({ result: "info", info: "computeCompleteInfo-2" })
   }
 
   const computeSimilarity = async () => {
@@ -410,6 +420,7 @@ export function AppProvider({ children }) {
               if (generation !== libraryGenerationRef.current) return
               completed = true
               setGroupsAndClearSelection(Array.isArray(event.groups) ? event.groups : [])
+              setComputeCompleteInfo({ result: "success", info: "computeCompleteInfo-1" })
             }
           }
         }
@@ -453,6 +464,7 @@ export function AppProvider({ children }) {
     autoSelectRunningRef.current = false
     setAutoSelectRunning(false)
     setAutoSelectProgress({ done: 0, total: 0 })
+    setAutoSelectResult({ result: "info", info: "autoSelectResult-2" })
   }
 
   const runAutoSelect = async (factors) => {
@@ -523,6 +535,8 @@ export function AppProvider({ children }) {
       }
 
       if (isCurrent() && !controller.signal.aborted) putSelection(nextSelection)
+      setAutoSelectResult({ result: "success", info: "autoSelectResult-1" })
+
     } finally {
       if (runId === autoSelectRunRef.current) {
         autoSelectControllerRef.current = null
@@ -655,10 +669,10 @@ export function AppProvider({ children }) {
       const status = failed > 0 && succeeded === 0 && skipped === 0
         ? "error"
         : failed > 0 || skipped > 0
-        ? "partial"
-        : succeeded > 0
-        ? "success"
-        : "cancelled"
+          ? "partial"
+          : succeeded > 0
+            ? "success"
+            : "cancelled"
       setBatch({
         type: "delete",
         phase: "done",
@@ -854,7 +868,6 @@ export function AppProvider({ children }) {
   }
 
   const resetGroups = () => {
-    cancelCompute()
     setGroupsAndClearSelection([])
   }
 
@@ -961,13 +974,21 @@ export function AppProvider({ children }) {
     autoSelectDims,
     runAutoSelect,
     cancelAutoSelect,
+    autoSelectResult,
+    setAutoSelectResult,
     roots,
     addRoot,
     removeRoot,
     refreshRoots,
     dirSelecting,
     dirSelectError,
-    closeDirSelect
+    closeDirSelect,
+    selectionCleared,
+    setSelectionCleared,
+    methodConfigChanged,
+    setMethodConfigChanged,
+    computeCompleteInfo,
+    setComputeCompleteInfo
   }
 
   return (

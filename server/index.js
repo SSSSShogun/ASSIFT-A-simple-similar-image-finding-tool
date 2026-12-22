@@ -15,6 +15,8 @@ import {
   stopLibraryWatchers,
   subscribeLibrary
 } from "./lib/library.js"
+import { createPHashCache } from "./lib/phash-cache.js"
+import { PHASH_ALGORITHM_VERSION } from "./lib/phash.js"
 import sharp from "./lib/sharp-no-cache.js"
 import { computeSimilarity } from "./lib/similarity.js"
 import { createThumbnailService, etagMatches } from "./lib/thumb.js"
@@ -37,7 +39,7 @@ function uniqueArchiveName(name, usedNames) {
 }
 
 // 创建 Express 应用（不含监听），供桌面端与 Node 直跑共用
-export function createApp({ thumbnailService } = {}) {
+export function createApp({ thumbnailService, phashCache } = {}) {
   if (!thumbnailService) throw new Error("thumbnailService is required")
   const app = express()
   app.use(express.json({ limit: "20mb" }))
@@ -97,6 +99,14 @@ export function createApp({ thumbnailService } = {}) {
 
   app.get("/api/thumbs/status", (_req, res) => {
     res.json(thumbnailService.getStatus())
+  })
+
+  app.get("/api/phash-cache/status", (_req, res) => {
+    if (!phashCache) {
+      res.json({ enabled: false })
+      return
+    }
+    res.json({ enabled: true, ...phashCache.getStats() })
   })
 
   // 批量读取图片分辨率
@@ -306,7 +316,8 @@ export function createApp({ thumbnailService } = {}) {
         onProgress: (done, total) => {
           res.write(`data:${JSON.stringify({ kind: "progress", done, total })}\n\n`)
         },
-        shouldAbort: () => task.aborted
+        shouldAbort: () => task.aborted,
+        hashCache: phashCache
       })
       if (!res.writableEnded) {
         res.write(`data:${JSON.stringify({ kind: "done", groups })}\n\n`)
@@ -354,7 +365,22 @@ export async function startServer(options = {}) {
     diskMaxBytes: options.thumbnailDiskBytes,
     concurrency: options.thumbnailConcurrency
   })
-  const app = createApp({ thumbnailService })
+  const config = getConfig()
+  let phashCache
+  try {
+    phashCache = await createPHashCache({
+      directory: path.join(
+        config.phashCacheDir,
+        `v${PHASH_ALGORITHM_VERSION}`
+      ),
+      memoryMaxEntries: config.phashMemoryEntries,
+      diskMaxEntries: config.phashDiskEntries
+    })
+  } catch (error) {
+    await thumbnailService.close().catch(() => {})
+    throw error
+  }
+  const app = createApp({ thumbnailService, phashCache })
   const server = http.createServer(app)
 
   try {
@@ -367,7 +393,7 @@ export async function startServer(options = {}) {
       })
     })
   } catch (error) {
-    await thumbnailService.close().catch(() => {})
+    await Promise.allSettled([thumbnailService.close(), phashCache.close()])
     throw error
   }
 
@@ -380,7 +406,8 @@ export async function startServer(options = {}) {
       stopLibraryWatchers()
       server.closeAllConnections?.()
       server.close(() => {
-        thumbnailService.close().then(resolve, resolve)
+        Promise.allSettled([thumbnailService.close(), phashCache.close()])
+          .then(resolve, resolve)
       })
     })
 

@@ -88,15 +88,19 @@ BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on 
 
 ## TODO
 
-- Cache for calculated pHash
 - Add folder name to auto selection factors
 - Thumbnails and pHash calculation optimisation
 - Move to recycle bin instead of permanent deletion
-- Better action notification
 - Add option to delete cache on menu
 - ......
 
 ## ChangeLog
+
+- 1.1.0
+
+  Caching for calculated phash
+
+  Better action notification
 
 - 1.0.2
 

@@ -9,12 +9,20 @@ export const SOURCE_ROOT = path.resolve(
   ".."
 )
 
-function defaultThumbnailCacheDir() {
+function defaultCacheRoot() {
   const appData = process.env.APPDATA
     || (process.platform === "win32"
       ? path.join(os.homedir(), "AppData", "Roaming")
       : path.join(os.homedir(), ".assift"))
-  return path.join(appData, "ASSIFT", "cache", "thumbnails")
+  return path.join(appData, "ASSIFT", "cache")
+}
+
+function defaultThumbnailCacheDir() {
+  return path.join(defaultCacheRoot(), "thumbnails")
+}
+
+function defaultPHashCacheDir() {
+  return path.join(defaultCacheRoot(), "phash")
 }
 
 // 运行时配置。由 startServer()/configure() 在启动时写入，之后只读。
@@ -32,7 +40,10 @@ const state = {
   thumbnailCacheDir: defaultThumbnailCacheDir(),
   thumbnailMemoryBytes: 96 * 1024 * 1024,
   thumbnailDiskBytes: 128 * 1024 * 1024,
-  thumbnailConcurrency: 8
+  thumbnailConcurrency: 8,
+  phashCacheDir: defaultPHashCacheDir(),
+  phashMemoryEntries: 20000,
+  phashDiskEntries: 200000
 }
 
 // 合并外部传入的配置；未提供的字段保持原值
@@ -55,6 +66,9 @@ export function configure(next = {}) {
   if (typeof next.thumbnailCacheDir === "string" && next.thumbnailCacheDir) {
     state.thumbnailCacheDir = path.resolve(next.thumbnailCacheDir)
   }
+  if (typeof next.phashCacheDir === "string" && next.phashCacheDir) {
+    state.phashCacheDir = path.resolve(next.phashCacheDir)
+  }
   for (
     const key of [
       "thumbnailMemoryBytes",
@@ -63,6 +77,11 @@ export function configure(next = {}) {
     ]
   ) {
     if (Number.isFinite(next[key]) && next[key] > 0) state[key] = next[key]
+  }
+  for (const key of ["phashMemoryEntries", "phashDiskEntries"]) {
+    if (Number.isFinite(next[key]) && next[key] >= 0) {
+      state[key] = Math.floor(next[key])
+    }
   }
   return state
 }

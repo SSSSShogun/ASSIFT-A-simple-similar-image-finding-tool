@@ -1,4 +1,29 @@
+import { createHash } from "node:crypto"
 import sharp from "./sharp-no-cache.js"
+
+// 修改哈希算法或采样配方时递增，使旧缓存键自然失效。
+export const PHASH_ALGORITHM_VERSION = 1
+
+export function pHashCacheKey(fileKey, sampleSize, dctBlock) {
+  if (typeof fileKey !== "string" || !fileKey) {
+    throw new TypeError("fileKey is required")
+  }
+  if (!Number.isInteger(sampleSize) || sampleSize <= 0) {
+    throw new TypeError("sampleSize must be a positive integer")
+  }
+  if (!Number.isInteger(dctBlock) || dctBlock <= 0) {
+    throw new TypeError("dctBlock must be a positive integer")
+  }
+  return createHash("sha256")
+    .update(`phash-v${PHASH_ALGORITHM_VERSION}`)
+    .update("\0")
+    .update(String(sampleSize))
+    .update("\0")
+    .update(String(dctBlock))
+    .update("\0")
+    .update(fileKey)
+    .digest("hex")
+}
 
 // 灰度化（ITU-R BT.601 luma）
 export function rgbToGray(r, g, b) {

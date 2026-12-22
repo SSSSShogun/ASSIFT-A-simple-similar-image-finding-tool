@@ -7,7 +7,7 @@ import sharp from "./sharp-no-cache.js"
 import { createThumbnailStore } from "./thumb-store.js"
 
 export const THUMBNAIL_ALGORITHM_VERSION = 1
-export const THUMBNAIL_MASTER_WIDTH = 256
+export const THUMBNAIL_MASTER_WIDTH = 200
 
 const RECIPE = {
   version: THUMBNAIL_ALGORITHM_VERSION,
@@ -15,9 +15,9 @@ const RECIPE = {
   height: THUMBNAIL_MASTER_WIDTH,
   fit: "cover",
   format: "webp",
-  quality: 25,
+  quality: 50,
   downSampling: "cubic",
-  effort: 2
+  effort: 3
 }
 const RECIPE_ID = JSON.stringify(RECIPE)
 const FINGERPRINT_MEMO_LIMIT = 50000
