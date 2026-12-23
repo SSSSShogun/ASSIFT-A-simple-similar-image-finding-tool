@@ -44,7 +44,7 @@ export function etagMatches(ifNoneMatch, etag) {
   })
 }
 
-class StaleVersionError extends Error {}
+class StaleVersionError extends Error { }
 
 export async function createThumbnailService(options = {}) {
   const config = getConfig()
@@ -203,17 +203,10 @@ export async function createThumbnailService(options = {}) {
     if (task.status === "queued") finishTask(task, { status: "cancelled" })
   }
 
-  async function dropUnused(keys) {
-    const unused = [...new Set(keys)].filter(
-      (key) => key && !locatorsByKey.has(key)
-    )
-    if (unused.length > 0) await store.invalidateMany(unused)
-  }
-
   async function linkLocator(locator, key, source) {
     const previous = locators.get(locator)
     locatorSources.set(locator, source)
-    const replacedSourceKey = store.setSource(source, key)
+    store.setSource(source, key)
     if (previous === key) return
     if (previous) {
       const refs = locatorsByKey.get(previous)
@@ -227,9 +220,6 @@ export async function createThumbnailService(options = {}) {
       locatorsByKey.set(key, refs)
     }
     refs.add(locator)
-    if (previous || replacedSourceKey) {
-      await dropUnused([previous, replacedSourceKey])
-    }
   }
 
   function unlinkLocator(locator) {
@@ -249,7 +239,7 @@ export async function createThumbnailService(options = {}) {
     while (true) {
       const previous = materializationTails.get(key)
       if (previous) {
-        await previous.catch(() => {})
+        await previous.catch(() => { })
         continue
       }
       const work = (async () => {
@@ -466,23 +456,18 @@ export async function createThumbnailService(options = {}) {
       if (!wanted.has(task.version.locator) && !task.onDemand) cancelTask(task)
     }
 
-    const removedKeys = []
-    const removedSources = []
     if (reconcile) {
+
+      // 只解除引用，不再删除缩略图
+      const removedSources = []
       for (const locator of [...locators.keys()]) {
         if (!wanted.has(locator)) {
           const source = locatorSources.get(locator)
-          const key = unlinkLocator(locator)
-          if (key) removedKeys.push(key)
+          unlinkLocator(locator)
           if (source) removedSources.push(source)
         }
       }
       if (removedSources.length > 0) store.removeSources(removedSources)
-      if (removedKeys.length > 0) {
-        dropUnused(removedKeys).catch((error) => {
-          console.warn("[thumbs] failed to remove stale cache:", error?.message || error)
-        })
-      }
     }
 
     if (paths.length === 0) {
@@ -494,7 +479,7 @@ export async function createThumbnailService(options = {}) {
     const resolverCount = Math.min(BACKGROUND_RESOLVER_LIMIT, paths.length)
     run.resolving = resolverCount
     for (let index = 0; index < resolverCount; index += 1) {
-      ;(async () => {
+      ; (async () => {
         try {
           while (cursor < paths.length && backgroundRun === run && !closed) {
             const rel = paths[cursor]
@@ -579,15 +564,13 @@ export async function createThumbnailService(options = {}) {
       task.background = false
       cancelTask(task)
     }
-    const removed = []
+
     for (const locator of [...locators.keys()]) {
       if (locator.startsWith(prefix)) {
-        const key = unlinkLocator(locator)
-        if (key) removed.push(key)
+        unlinkLocator(locator)
       }
     }
     const absPrefix = `${root.abs}${path.sep}`
-    removed.push(...store.keysForSourcePrefix(absPrefix))
     store.removeSourcesUnder(absPrefix)
     for (const fileKey of [...fingerprintMemo.keys()]) {
       try {
@@ -599,7 +582,6 @@ export async function createThumbnailService(options = {}) {
         // 非标准键不会进入指纹表。
       }
     }
-    await dropUnused(removed)
     maybeFinishRun(backgroundRun)
   }
 
