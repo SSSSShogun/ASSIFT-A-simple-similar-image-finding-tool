@@ -64,9 +64,8 @@ function formatLogArgument(value) {
 }
 
 function appendLog(level, ...args) {
-  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${
-    args.map(formatLogArgument).join(" ")
-  }\n`
+  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${args.map(formatLogArgument).join(" ")
+    }\n`
   if (!logFilePath) {
     earlyLogLines.push(line)
     if (earlyLogLines.length > EARLY_LOG_LIMIT) earlyLogLines.shift()
@@ -484,7 +483,7 @@ async function createWindow(url) {
     }
     if (targetOrigin === allowedOrigin) return
     event.preventDefault()
-    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => {})
+    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => { })
   })
 
   if (DEV_URL) {
@@ -505,6 +504,45 @@ function sendMenuAction(action) {
   win.webContents.send("assift:menu-action", action)
 }
 
+function showAppMessageBox(options) {
+  if (win && !win.isDestroyed()) return dialog.showMessageBox(win, options)
+  return dialog.showMessageBox(options)
+}
+
+async function clearThumbnailCache() {
+  const copy = currentCopy()
+  const answer = await showAppMessageBox({
+    type: "warning",
+    title: copy.menu.clearThumbnailCache,
+    buttons: [copy.ok, copy.cancel],
+    defaultId: 1,
+    cancelId: 1,
+    message: copy.clearThumbnailCacheConfirm,
+    detail: copy.clearThumbnailCacheDetail
+  })
+  if (answer.response !== 0) return
+  try {
+    if (!serverHandle) throw new Error("embedded server is not running")
+    const response = await fetch(`${serverHandle.url}/api/thumbs/clear`, { method: "POST" })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    logInfo("thumbnail cache cleared")
+    await showAppMessageBox({
+      type: "info",
+      title: copy.menu.clearThumbnailCache,
+      buttons: [copy.ok],
+      message: copy.clearThumbnailCacheSuccess
+    })
+  } catch (error) {
+    logError("clear thumbnail cache failed", error)
+    await showAppMessageBox({
+      type: "error",
+      title: copy.menu.clearThumbnailCache,
+      buttons: [copy.ok],
+      message: copy.clearThumbnailCacheFailed(String(error?.message || error))
+    })
+  }
+}
+
 function installApplicationMenu() {
   const copy = currentCopy()
   const m = copy.menu
@@ -516,6 +554,14 @@ function installApplicationMenu() {
           label: m.addFolder,
           accelerator: "CmdOrCtrl+O",
           click: () => sendMenuAction("add-folder")
+        },
+        {
+          label: m.clearThumbnailCache,
+          click: () => {
+            clearThumbnailCache().catch((error) => {
+              logError("clear thumbnail cache failed", error)
+            })
+          }
         },
         { type: "separator" },
         { label: m.quit, role: "quit" }

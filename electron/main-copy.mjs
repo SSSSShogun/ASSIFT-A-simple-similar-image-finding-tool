@@ -9,12 +9,18 @@ export const MAIN_COPY = {
     fatalErrorTitle: "程序发生严重错误",
     aboutTitle: "关于",
     ok: "确定",
+    cancel: "取消",
+    clearThumbnailCacheConfirm: "确定要清空缩略图缓存吗？",
+    clearThumbnailCacheDetail: "内存和磁盘中的缩略图缓存会被删除，之后会按需重新生成。",
+    clearThumbnailCacheSuccess: "缩略图缓存已清空。",
+    clearThumbnailCacheFailed: (reason) => `清空缩略图缓存失败：${reason}`,
     devLoadFailure: (url, seconds, reason) =>
       `无法加载开发页面：${url}\n`
       + `已等待 ${seconds} 秒。请确认 Vite 开发服务器已启动。\n${reason}`,
     menu: {
       file: "文件",
       addFolder: "添加图片文件夹...",
+      clearThumbnailCache: "清空缩略图缓存",
       quit: "退出",
       edit: "编辑",
       view: "视图",
@@ -42,12 +48,18 @@ export const MAIN_COPY = {
     fatalErrorTitle: "Fatal application error",
     aboutTitle: "About",
     ok: "OK",
+    cancel: "Cancel",
+    clearThumbnailCacheConfirm: "Clear all thumbnail cache?",
+    clearThumbnailCacheDetail: "Thumbnail cache in memory and on disk will be deleted. Thumbnails will be re-generated when needed.",
+    clearThumbnailCacheSuccess: "Thumbnail cache cleared.",
+    clearThumbnailCacheFailed: (reason) => `Failed to clear thumbnail cache: ${reason}`,
     devLoadFailure: (url, seconds, reason) =>
       `Unable to load the development page: ${url}\n`
       + `Waited ${seconds} seconds. Check that the Vite development server is running.\n${reason}`,
     menu: {
       file: "File",
       addFolder: "Add image folder...",
+      clearThumbnailCache: "Clear Thumbnail Cache",
       quit: "Quit",
       edit: "Edit",
       view: "View",

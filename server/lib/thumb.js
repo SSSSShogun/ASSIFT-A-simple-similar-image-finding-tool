@@ -585,6 +585,21 @@ export async function createThumbnailService(options = {}) {
     maybeFinishRun(backgroundRun)
   }
 
+  async function clearCache() {
+    if (closed) return null
+    backgroundRun = null
+    const pendingTasks = [...tasks.values()]
+    for (const task of pendingTasks) cancelTask(task)
+    highQueue.length = 0
+    lowQueue.length = 0
+    await Promise.allSettled(pendingTasks.map((task) => task.promise))
+    locators.clear()
+    locatorSources.clear()
+    locatorsByKey.clear()
+    fingerprintMemo.clear()
+    await store.clear()
+  }
+
   async function close() {
     if (closed) return
     closed = true
@@ -600,6 +615,7 @@ export async function createThumbnailService(options = {}) {
     prepareRemoval,
     commitRemoval,
     invalidateRoot,
+    clearCache,
     close,
     getStatus() {
       return {

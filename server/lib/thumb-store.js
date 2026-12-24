@@ -89,7 +89,7 @@ export async function createThumbnailStore({
 
   function serial(task) {
     const next = serialTail.then(task, task)
-    serialTail = next.catch(() => {})
+    serialTail = next.catch(() => { })
     return next
   }
 
@@ -176,7 +176,7 @@ export async function createThumbnailStore({
       .map((name) => name.slice(0, -5))
     for (const name of names) {
       if (name.startsWith(".") && name.endsWith(".tmp")) {
-        await fs.promises.unlink(path.join(rootDir, name)).catch(() => {})
+        await fs.promises.unlink(path.join(rootDir, name)).catch(() => { })
       }
     }
 
@@ -239,7 +239,7 @@ export async function createThumbnailStore({
         if (sourceKey === key) sourceKeys.delete(source)
       }
       dirty = true
-      await fs.promises.unlink(entry.file).catch(() => {})
+      await fs.promises.unlink(entry.file).catch(() => { })
       schedulePersist()
       return null
     }
@@ -346,6 +346,42 @@ export async function createThumbnailStore({
       })
     },
 
+    async clear() {
+      if (closed) return false
+      memory.clear()
+      await serial(async () => {
+        if (closed) return
+        if (flushTimer) {
+          clearTimeout(flushTimer)
+          flushTimer = null
+        }
+        if (!diskAvailable) {
+          diskEntries.clear()
+          sourceKeys.clear()
+          diskBytes = 0
+          dirty = false
+          return
+        }
+        for (const [key, entry] of [...diskEntries]) {
+          try {
+            await fs.promises.unlink(entry.file)
+          } catch (error) {
+            if (error?.code !== "ENOENT") throw error
+          }
+          diskEntries.delete(key)
+          diskBytes -= entry.bytes
+        }
+        diskEntries.clear()
+        sourceKeys.clear()
+        diskBytes = 0
+        dirty = true
+        mutationVersion += 1
+        await persistIndex()
+      })
+      memory.clear()
+      return true
+    },
+
     setSource(source, key) {
       if (!source || !key || !diskEntries.has(key)) return null
       const normalized = process.platform === "win32"
@@ -424,7 +460,7 @@ export async function createThumbnailStore({
         clearTimeout(flushTimer)
         flushTimer = null
       }
-      await serial(() => persistIndex()).catch(() => {})
+      await serial(() => persistIndex()).catch(() => { })
     },
 
     getStats() {
