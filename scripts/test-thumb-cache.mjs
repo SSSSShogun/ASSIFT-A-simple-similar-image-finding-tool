@@ -94,8 +94,8 @@ async function run() {
   const coldMs = performance.now() - coldStarted
   assert.ok(thumbA?.buffer)
   const metadata = await sharp(thumbA.buffer).metadata()
-  assert.equal(metadata.width, 256)
-  assert.equal(metadata.height, 256)
+  assert.equal(metadata.width, 200)
+  assert.equal(metadata.height, 200)
   const thumbB = await first.getThumbnail(relB)
   assert.deepEqual(thumbB.buffer, thumbA.buffer)
   assert.equal(thumbB.etag, thumbA.etag)
@@ -167,7 +167,7 @@ async function run() {
   await background.commitRemoval(relB, prepared)
   assert.equal(background.getStatus().cache.diskEntries, 1)
 
-  // 跨实例替换同一路径内容后只保留新版本，旧版本不占磁盘容量。
+  // 跨实例替换同一路径内容后，新旧内容键都保留，由全局磁盘 LRU 淘汰。
   await background.close()
   await image(cAbs, 11)
   const replaced = await createThumbnailService({
@@ -178,11 +178,11 @@ async function run() {
   })
   const newThumb = await replaced.getThumbnail(relC)
   assert.ok(newThumb.buffer.length > 0)
-  assert.equal(replaced.getStatus().cache.diskEntries, 1)
+  assert.equal(replaced.getStatus().cache.diskEntries, 2)
   assert.equal(replaced.getStatus().lifetime.generated, 1)
   await replaced.close()
 
-  // 移除目录会取消尚未完成的后台工作，并清掉该根目录的磁盘项。
+  // 移除目录只取消未完成任务并解除引用，已生成的磁盘缩略图继续保留。
   const late = await createThumbnailService({
     cacheDir: cacheB,
     memoryMaxBytes: 8 * 1024 * 1024,
@@ -192,8 +192,8 @@ async function run() {
   late.schedulePrewarm([relC])
   await late.invalidateRoot({ id: rootId, abs: imageDir })
   status = await waitForRun(late)
-  assert.equal(status.cache.diskEntries, 0)
-  assert.equal(webpFiles(cacheB).length, 0)
+  assert.equal(status.cache.diskEntries, 2)
+  assert.equal(webpFiles(cacheB).length, 2)
   assert.equal(late.getStatus().pendingTasks, 0)
   await late.close()
 
@@ -243,7 +243,7 @@ async function run() {
   assert.equal(thumbnailKey("content-a"), thumbnailKey("content-a"))
   assert.equal(removeRoot(imageDir).ok, true)
   console.log(
-    "THUMB CACHE TEST PASSED: shared disk, master asset, LRU, background progress, cancellation and cleanup"
+    "THUMB CACHE TEST PASSED: shared disk, master asset, LRU, background progress, cancellation and cache retention"
   )
 }
 

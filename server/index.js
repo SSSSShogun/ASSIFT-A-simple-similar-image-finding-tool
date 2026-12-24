@@ -101,6 +101,16 @@ export function createApp({ thumbnailService, phashCache } = {}) {
     res.json(thumbnailService.getStatus())
   })
 
+  app.post("/api/thumbs/clear", async (_req, res) => {
+    try {
+      await thumbnailService.clearCache()
+      res.json({ ok: true, status: thumbnailService.getStatus() })
+    } catch (error) {
+      console.warn("[server] failed to clear thumbnail cache:", error?.message || error)
+      res.status(500).json({ error: "thumbs-clear-failed" })
+    }
+  })
+
   app.get("/api/phash-cache/status", (_req, res) => {
     if (!phashCache) {
       res.json({ enabled: false })
@@ -377,7 +387,7 @@ export async function startServer(options = {}) {
       diskMaxEntries: config.phashDiskEntries
     })
   } catch (error) {
-    await thumbnailService.close().catch(() => {})
+    await thumbnailService.close().catch(() => { })
     throw error
   }
   const app = createApp({ thumbnailService, phashCache })
