@@ -91,10 +91,17 @@ BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on 
 - Add folder name to auto selection factors
 - Thumbnails and pHash calculation optimisation
 - Move to recycle bin instead of permanent deletion
-- Add option to delete cache on menu
 - ......
 
 ## ChangeLog
+
+- 1.2.0
+
+  Fixed a bug that sometimes nullify thumb cache
+
+  Added clear cache option to menu (portable)
+
+  Optimised thumb cache reading process
 
 - 1.1.0
 

@@ -280,16 +280,23 @@ export async function createThumbnailService(options = {}) {
     const { version } = task
     try {
       if (task.cancelled) return { status: "cancelled" }
-      const digest = await fingerprint(version, task.controller.signal)
+      // 文件版本未变且缓存仍在时直接复用键
+      let key = store.getVersionKey(version.fileKey)
+      let cached = key ? await store.get(key) : null
       if (task.cancelled) return { status: "cancelled" }
-      const key = thumbnailKey(digest)
-      const cached = await store.get(key)
-      if (task.cancelled) return { status: "cancelled" }
+      if (!cached) {
+        const digest = await fingerprint(version, task.controller.signal)
+        if (task.cancelled) return { status: "cancelled" }
+        key = thumbnailKey(digest)
+        cached = await store.get(key)
+        if (task.cancelled) return { status: "cancelled" }
+      }
       if (cached) {
         const current = await getImageVersionAsync(version.locator)
         if (!current || current.taskKey !== version.taskKey) {
           return { status: "stale" }
         }
+        store.setVersionKey(version.fileKey, key)
         await linkLocator(version.locator, key, version.abs)
         return {
           status: "ok",
@@ -305,6 +312,7 @@ export async function createThumbnailService(options = {}) {
         return { status: "stale" }
       }
       if (task.cancelled || closed) return { status: "cancelled" }
+      store.setVersionKey(version.fileKey, key)
       await linkLocator(version.locator, key, version.abs)
       return {
         status: "ok",
@@ -521,6 +529,8 @@ export async function createThumbnailService(options = {}) {
       if (!version) return null
       const persistedKey = store.keysForSources([version.abs])[0]
       if (persistedKey) return { key: persistedKey, source: version.abs }
+      const versionKey = store.getVersionKey(version.fileKey)
+      if (versionKey) return { key: versionKey, source: version.abs }
       const digest = await fingerprint(version, undefined)
       return { key: thumbnailKey(digest), source: version.abs }
     } catch {

@@ -3,8 +3,9 @@ import fs from "node:fs"
 import path from "node:path"
 
 const INDEX_FILE = "index.json"
-const INDEX_SCHEMA = 1
+const INDEX_SCHEMA = 2
 const MAX_BLOB_BYTES = 16 * 1024 * 1024
+const VERSION_KEYS_LIMIT = 20000
 const INDEX_FLUSH_DELAY_MS = 1200
 
 function isWebp(buffer) {
@@ -71,6 +72,7 @@ export async function createThumbnailStore({
   const memory = new MemoryLru(memoryMaxBytes)
   const diskEntries = new Map()
   const sourceKeys = new Map()
+  const versionKeys = new Map()
   let diskBytes = 0
   let dirty = false
   let mutationVersion = 0
@@ -104,10 +106,13 @@ export async function createThumbnailStore({
     for (const [source, key] of sourceKeys) {
       if (diskEntries.has(key)) sources[source] = key
     }
+    // versionKeys 不随缩略图 LRU 淘汰或移除目录而删除，只受条目上限约束；
+    // 只有缩略图真正缓存命中时才直接使用该映射，否则仍会重新计算指纹。
+    const versions = [...versionKeys]
     const temp = path.join(rootDir, `.index-${process.pid}-${randomUUID()}.tmp`)
     await fs.promises.writeFile(
       temp,
-      JSON.stringify({ schema: INDEX_SCHEMA, entries, sources })
+      JSON.stringify({ schema: INDEX_SCHEMA, entries, sources, versions })
     )
     await fs.promises.rename(temp, indexPath)
     if (snapshotVersion === mutationVersion) dirty = false
@@ -158,13 +163,18 @@ export async function createThumbnailStore({
     await fs.promises.mkdir(rootDir, { recursive: true })
     let saved = {}
     let savedSources = {}
+    let savedVersions = []
+    let needsRewrite = false
     try {
       const parsed = JSON.parse(await fs.promises.readFile(indexPath, "utf8"))
-      if (parsed?.schema === INDEX_SCHEMA && parsed.entries) {
+      // 接受 schema 1 的旧索引，保留有效的部分并升级。
+      if ((parsed?.schema === 1 || parsed?.schema === INDEX_SCHEMA) && parsed.entries) {
         saved = parsed.entries
         if (parsed.sources && typeof parsed.sources === "object") {
           savedSources = parsed.sources
         }
+        if (Array.isArray(parsed.versions)) savedVersions = parsed.versions
+        needsRewrite = parsed.schema !== INDEX_SCHEMA
       }
     } catch {
       // 首次启动或索引损坏时从内容文件重建。
@@ -208,8 +218,19 @@ export async function createThumbnailStore({
         sourceKeys.set(source, key)
       }
     }
+    for (const pair of savedVersions) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue
+      const [fileKey, key] = pair
+      if (typeof fileKey !== "string" || !fileKey) continue
+      if (typeof key !== "string" || !/^[0-9a-f]{64}$/.test(key)) continue
+      versionKeys.delete(fileKey)
+      versionKeys.set(fileKey, key)
+    }
+    while (versionKeys.size > VERSION_KEYS_LIMIT) {
+      versionKeys.delete(versionKeys.keys().next().value)
+    }
     await serial(() => evictToCapacity())
-    if (dirty || !fs.existsSync(indexPath)) {
+    if (dirty || needsRewrite || !fs.existsSync(indexPath)) {
       dirty = true
       await serial(() => persistIndex())
     }
@@ -291,6 +312,22 @@ export async function createThumbnailStore({
   }
 
   return {
+    getVersionKey(fileKey) {
+      if (closed || typeof fileKey !== "string" || !fileKey) return null
+      return versionKeys.get(fileKey) || null
+    },
+    setVersionKey(fileKey, key) {
+      if (closed || typeof fileKey !== "string" || !fileKey) return false
+      if (typeof key !== "string" || !/^[0-9a-f]{64}$/.test(key)) return false
+      if (versionKeys.get(fileKey) === key) return false
+      versionKeys.delete(fileKey)
+      versionKeys.set(fileKey, key)
+      while (versionKeys.size > VERSION_KEYS_LIMIT) {
+        versionKeys.delete(versionKeys.keys().next().value)
+      }
+      schedulePersist()
+      return true
+    },
     async get(key) {
       if (closed) return null
       const memoryBuffer = memory.get(key)
@@ -349,6 +386,7 @@ export async function createThumbnailStore({
     async clear() {
       if (closed) return false
       memory.clear()
+      versionKeys.clear()
       await serial(async () => {
         if (closed) return
         if (flushTimer) {
